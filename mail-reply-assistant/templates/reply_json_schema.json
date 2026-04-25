@@ -1,0 +1,56 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "source_file": {
+      "type": "string"
+    },
+    "original_message_id": {
+      "type": "string"
+    },
+    "requires_reply": {
+      "type": "boolean"
+    },
+    "risk_level": {
+      "type": "string",
+      "enum": ["low", "medium", "high"]
+    },
+    "category": {
+      "type": "string"
+    },
+    "should_create_draft": {
+      "type": "boolean"
+    },
+    "reason": {
+      "type": "string"
+    },
+    "missing_information": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "to": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "body": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "source_file",
+    "original_message_id",
+    "requires_reply",
+    "risk_level",
+    "category",
+    "should_create_draft",
+    "reason",
+    "missing_information",
+    "to",
+    "subject",
+    "body"
+  ]
+}
