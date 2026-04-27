@@ -143,6 +143,16 @@ def user_paths(root: Optional[Path] = None, account_email: Optional[str] = None)
 
 
 def app_root() -> Path:
-    """Application distribution root (the repo containing this package)."""
+    """Directory containing scaffold resources (CLAUDE.md / policies / templates).
+
+    Two layouts are supported:
+      - wheel install (uv tool install / pipx / pip): resources are bundled
+        next to the package as `_resources/`.
+      - editable / repo checkout: resources live at the repo root
+        (parents[2] from this file).
+    """
     here = Path(__file__).resolve()
+    bundled = here.parent / "_resources"
+    if (bundled / "CLAUDE.md").exists():
+        return bundled
     return here.parents[2]

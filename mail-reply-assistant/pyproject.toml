@@ -27,6 +27,14 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/mail_reply_assistant"]
 
+# Bundle scaffold resources inside the wheel so `uv tool install` / pipx /
+# pip installs can locate CLAUDE.md / policies / templates without relying
+# on the source repo layout. See `app_root()` in src/mail_reply_assistant/paths.py.
+[tool.hatch.build.targets.wheel.force-include]
+"CLAUDE.md" = "mail_reply_assistant/_resources/CLAUDE.md"
+"policies" = "mail_reply_assistant/_resources/policies"
+"templates" = "mail_reply_assistant/_resources/templates"
+
 [dependency-groups]
 dev = [
     "pytest>=8.0",
