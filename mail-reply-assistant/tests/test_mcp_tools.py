@@ -326,3 +326,48 @@ def test_resolve_safe_id_by_imap_uid_and_in_reply_to(tmp_path: Path, monkeypatch
     # No match: returns None
     s = _resolve_safe_id(store, {"uid": "777", "in_reply_to": "<unknown@x>"})
     assert s is None
+
+
+def test_retry_errors_resets_error_rows(tmp_path: Path, monkeypatch) -> None:
+    paths = _setup_user_root(tmp_path, monkeypatch)
+    from mail_reply_assistant.state_store import (
+        STATUS_ERROR,
+        STATUS_FETCHED,
+        STATUS_GENERATED,
+        StateStore,
+    )
+
+    store = StateStore(paths.state_db)
+    store.insert_fetched(
+        message_id="<a@example.com>",
+        imap_uid="1",
+        from_addr="alice@example.com",
+        subject_hash="x",
+        safe_id="aaa",
+        has_attachment=False,
+    )
+    store.insert_fetched(
+        message_id="<b@example.com>",
+        imap_uid="2",
+        from_addr="bob@example.com",
+        subject_hash="y",
+        safe_id="bbb",
+        has_attachment=False,
+    )
+    store.update_status("<a@example.com>", STATUS_ERROR)
+    store.update_status("<b@example.com>", STATUS_GENERATED)
+
+    result = _call("retry_errors", account="me@example.com")
+    assert result["ok"]
+    assert result["reset_count"] == 1
+
+    assert store.get_by_safe_id("aaa")["status"] == STATUS_FETCHED
+    # Non-error row left alone.
+    assert store.get_by_safe_id("bbb")["status"] == STATUS_GENERATED
+
+
+def test_retry_errors_no_op_returns_zero(tmp_path: Path, monkeypatch) -> None:
+    _setup_user_root(tmp_path, monkeypatch)
+    result = _call("retry_errors", account="me@example.com")
+    assert result["ok"]
+    assert result["reset_count"] == 0

@@ -351,11 +351,27 @@ def fetch(
 @app.command()
 def generate(
     account: str = typer.Option(..., "--account", help="Account email."),
+    retry_errors: bool = typer.Option(
+        False,
+        "--retry-errors",
+        help="Reset rows in `error` status back to `fetched` before generating, "
+             "so previously-failed mails are retried.",
+    ),
 ) -> None:
     """Run Claude Code to produce reply JSONs in replies/."""
     _abort_if_legacy_layout()
     config, paths, store = _bootstrap(account)
     logger = get_logger()
+
+    if retry_errors:
+        reset = store.reset_errors_to_fetched()
+        logger.info("retry_errors_reset count=%d", reset)
+        if reset:
+            console.print(
+                f"[cyan]Retry:[/cyan] reset {reset} error rows to fetched."
+            )
+        else:
+            console.print("[cyan]Retry:[/cyan] no error rows to reset.")
 
     pending = store.get_by_status(STATUS_FETCHED)
     if not pending:

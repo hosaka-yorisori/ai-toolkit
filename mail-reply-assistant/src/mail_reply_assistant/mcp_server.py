@@ -629,6 +629,29 @@ def delete_imap_draft(account: str, safe_id: str) -> dict[str, Any]:
 
 
 @mcp.tool()
+def retry_errors(account: str) -> dict[str, Any]:
+    """Reset every `error` row back to `fetched` so the next CLI `generate`
+    re-processes them.
+
+    `account` is the email address of the registered account whose state DB
+    should be touched. Returns the number of rows reset. This tool only
+    flips status — it does not invoke Claude or touch IMAP. After calling
+    it, run `mail-reply-assistant generate --account <email>` (or
+    `run-once`) to actually regenerate the replies.
+    """
+    try:
+        _, paths, store = _ctx(account)
+    except ConfigError as e:
+        return {"error": str(e)}
+    try:
+        with workspace_lock(paths.lock_file):
+            reset = store.reset_errors_to_fetched()
+    except WorkspaceBusy as e:
+        return {"account": account, "error": str(e)}
+    return {"account": account, "ok": True, "reset_count": reset}
+
+
+@mcp.tool()
 def quarantine_malformed(account: str, safe_id: str) -> dict[str, Any]:
     """Move a malformed (schema-invalid) reply JSON to _rejected/ and mark
     its DB row `validation_failed`.

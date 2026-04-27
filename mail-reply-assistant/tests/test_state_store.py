@@ -7,6 +7,7 @@ import pytest
 
 from mail_reply_assistant.state_store import (
     STATUS_DRAFT_CREATED,
+    STATUS_ERROR,
     STATUS_FETCHED,
     STATUS_GENERATED,
     STATUS_VALIDATION_FAILED,
@@ -77,6 +78,30 @@ def test_run_logs_record(tmp_path: Path) -> None:
     ).fetchall()
     con.close()
     assert rows == [("run-abc", 2, 1)]
+
+
+def test_reset_errors_to_fetched_only_touches_error_rows(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _insert(store, "<m1@x>", safe_id="m1")
+    _insert(store, "<m2@x>", safe_id="m2")
+    _insert(store, "<m3@x>", safe_id="m3")
+    store.update_status("<m1@x>", STATUS_ERROR)
+    store.update_status("<m2@x>", STATUS_ERROR)
+    store.update_status("<m3@x>", STATUS_GENERATED)
+
+    reset = store.reset_errors_to_fetched()
+
+    assert reset == 2
+    assert store.get_by_safe_id("m1")["status"] == STATUS_FETCHED
+    assert store.get_by_safe_id("m2")["status"] == STATUS_FETCHED
+    # Untouched: a row that was already past `error` (e.g. `generated`) stays put.
+    assert store.get_by_safe_id("m3")["status"] == STATUS_GENERATED
+
+
+def test_reset_errors_to_fetched_returns_zero_when_no_errors(tmp_path: Path) -> None:
+    store = _store(tmp_path)
+    _insert(store, "<m1@x>", safe_id="m1")
+    assert store.reset_errors_to_fetched() == 0
 
 
 def test_list_pending_excludes_draft_created(tmp_path: Path) -> None:

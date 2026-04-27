@@ -198,6 +198,19 @@ class StateStore:
             ).fetchall()
         return list(rows)
 
+    def reset_errors_to_fetched(self) -> int:
+        """Move every row in `error` status back to `fetched` so generate can retry.
+
+        Returns the number of rows reset. Other status fields (risk_level,
+        timestamps, imap_draft_uid) are left untouched — only `status` flips.
+        """
+        with self._connect() as con:
+            cur = con.execute(
+                "UPDATE processed_messages SET status = ? WHERE status = ?",
+                (STATUS_FETCHED, STATUS_ERROR),
+            )
+            return cur.rowcount
+
     def get_by_safe_id(self, safe_id: str) -> Optional[sqlite3.Row]:
         with self._connect() as con:
             row = con.execute(

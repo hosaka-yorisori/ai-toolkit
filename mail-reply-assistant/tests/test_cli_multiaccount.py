@@ -225,3 +225,55 @@ def test_check_config_uses_per_account_paths(tmp_path: Path, monkeypatch) -> Non
     runner = CliRunner()
     runner.invoke(app, ["check-config", "--account", "a@x.com"])
     assert captured["email"] == "a@x.com"
+
+
+def test_generate_retry_errors_resets_error_rows(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """`generate --retry-errors` flips error rows back to fetched before running."""
+    monkeypatch.setenv("MAIL_REPLY_ASSISTANT_HOME", str(tmp_path))
+    _seed_config(tmp_path, "a@x.com")
+
+    from mail_reply_assistant.paths import UserPaths
+    paths = UserPaths(root=tmp_path, account_email="a@x.com")
+    paths.ensure()
+
+    from mail_reply_assistant.state_store import (
+        STATUS_ERROR,
+        STATUS_FETCHED,
+        StateStore,
+    )
+
+    store = StateStore(paths.state_db)
+    store.insert_fetched(
+        message_id="<m1@x>",
+        imap_uid="1",
+        from_addr="alice@example.com",
+        subject_hash="x",
+        safe_id="m1",
+        has_attachment=False,
+    )
+    store.update_status("<m1@x>", STATUS_ERROR)
+
+    # Stub Claude out — generate must not actually shell out during tests.
+    called = {"n": 0}
+    def fake_run(config, paths_):
+        called["n"] += 1
+        # Simulate Claude producing a reply file so the row advances to generated.
+        (paths_.replies_dir / "m1.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(
+        "mail_reply_assistant.claude_runner.run_claude", fake_run
+    )
+
+    runner = CliRunner()
+    result = runner.invoke(
+        app, ["generate", "--account", "a@x.com", "--retry-errors"]
+    )
+    assert result.exit_code == 0, result.output
+    assert "reset 1 error rows to fetched" in result.output.lower() or \
+        "reset 1 error rows" in result.output
+    assert called["n"] == 1
+    # Row was reset to fetched, then advanced past it during generate.
+    row = store.get_by_safe_id("m1")
+    assert row["status"] != STATUS_ERROR
+    assert row["status"] != STATUS_FETCHED
